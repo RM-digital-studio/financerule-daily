@@ -4,8 +4,8 @@ on:
   schedule:
     # 3 Posts Every Day (UTC):
     # 09:00 UTC (10:00 CET) -> Carousel
-    # 14:00 UTC (15:00 CET) -> Reel with AI Voiceover + Ambient Music
-    # 20:00 UTC (21:00 CET) -> Carousel
+    # 14:00 UTC (15:00 CET) -> Carousel
+    # 20:00 UTC (21:00 CET) -> Evening Reel with AI Voiceover + Ambient Music
     - cron: '0 9 * * *'
     - cron: '0 14 * * *'
     - cron: '0 20 * * *'
@@ -20,6 +20,11 @@ on:
           - auto
           - carousel
           - reel
+      preview_only:
+        description: 'Preview ONLY (do NOT publish to Instagram — download from Artifacts)'
+        required: false
+        default: false
+        type: boolean
       topic:
         description: 'Optional custom topic (leave blank for automatic selection)'
         required: false
@@ -45,7 +50,7 @@ jobs:
           command -v ffmpeg >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
           python3 -m pip install --quiet pillow edge-tts
 
-      - name: Generate, render, host, and publish post
+      - name: Generate, render, and publish (or preview only)
         env:
           INSTAGRAM_HANDLE: '@financerule.daily'
           BRAND_NAME: 'FinanceRule Daily'
@@ -62,13 +67,26 @@ jobs:
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
           FMT="${{ inputs.format || 'auto' }}"
+          MODE="--publish"
+          if [ "${{ inputs.preview_only }}" = "true" ]; then
+            MODE="--preview"
+          fi
           if [ -n "${{ inputs.topic }}" ]; then
-            node src/run.js --publish --format "$FMT" --topic "${{ inputs.topic }}"
+            node src/run.js "$MODE" --format "$FMT" --topic "${{ inputs.topic }}"
           else
-            node src/run.js --publish --format "$FMT"
+            node src/run.js "$MODE" --format "$FMT"
           fi
 
+      - name: Upload preview artifact (when preview_only is checked)
+        if: ${{ inputs.preview_only == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: instagram-post-preview
+          path: output/
+          retention-days: 7
+
       - name: Commit updated post history (prevents duplicate topics)
+        if: ${{ inputs.preview_only != true }}
         run: |
           git config user.name "FinanceRule Bot"
           git config user.email "bot@financerule.daily"
