@@ -1,0 +1,15 @@
+{
+  "name": "financerule-daily-automation",
+  "version": "1.0.0",
+  "description": "Automated AI Tools & Personal Finance Instagram carousel engine for @financerule.daily",
+  "type": "module",
+  "scripts": {
+    "logo": "node src/run.js --logo",
+    "preview": "node src/run.js --preview",
+    "publish": "node src/run.js --publish",
+    "check": "node src/run.js --check"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
