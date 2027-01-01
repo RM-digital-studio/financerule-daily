@@ -70,10 +70,12 @@ export async function publishCarouselViaMakeWebhook(imageUrls, caption, postMeta
 
   console.log(`[Make.com] Sending ${imageUrls.length}-slide carousel to Make.com webhook...`);
   const payload = {
+    post_type: 'carousel',
     handle: config.handle,
     title: postMeta.title || '',
     slug: postMeta.slug || '',
     caption,
+    video_url: '',
     image_urls: imageUrls,
     attachments: imageUrls.map((url) => ({
       media_type: 'IMAGE',
@@ -93,7 +95,42 @@ export async function publishCarouselViaMakeWebhook(imageUrls, caption, postMeta
   }
 
   return {
-    mediaId: `make-${Date.now()}`,
+    mediaId: `make-carousel-${Date.now()}`,
+    permalink: '',
+    makeResponse: text,
+  };
+}
+
+export async function publishReelViaMakeWebhook(videoUrl, caption, postMeta = {}) {
+  const webhookUrl = config.makeWebhookUrl;
+  if (!webhookUrl) {
+    throw new Error('Missing MAKE_WEBHOOK_URL in .env');
+  }
+  console.log(`[Make.com] Sending Reel video (${videoUrl}) to Make.com webhook...`);
+  const payload = {
+    post_type: 'reel',
+    handle: config.handle,
+    title: postMeta.title || '',
+    slug: postMeta.slug || '',
+    caption,
+    video_url: videoUrl,
+    image_urls: [],
+    attachments: [],
+  };
+
+  const res = await fetch(webhookUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`Make.com webhook returned HTTP ${res.status}: ${text}`);
+  }
+
+  return {
+    mediaId: `make-reel-${Date.now()}`,
     permalink: '',
     makeResponse: text,
   };

@@ -2,17 +2,19 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
 import { generatePostContent, loadHistory, saveHistory } from './generate-content.js';
-import { findBrowserExecutable, renderCarouselSlides, renderProfileAvatar } from './render.js';
-import { uploadCarouselImages } from './host.js';
+import { findBrowserExecutable, renderCarouselSlides, renderProfileAvatar, renderReelVideo } from './render.js';
+import { uploadCarouselImages, uploadReelVideo } from './host.js';
 import {
   publishCarouselToInstagram,
   publishCarouselViaMakeWebhook,
+  publishReelViaMakeWebhook,
   verifyInstagramCredentials,
 } from './instagram.js';
 
 function parseArgs(argv) {
   const args = {
     mode: 'preview',
+    format: 'auto', // 'auto' | 'carousel' | 'reel'
     topic: '',
   };
   for (let i = 0; i < argv.length; i++) {
@@ -21,11 +23,24 @@ function parseArgs(argv) {
     else if (token === '--preview') args.mode = 'preview';
     else if (token === '--publish') args.mode = 'publish';
     else if (token === '--check') args.mode = 'check';
-    else if (token === '--topic' && argv[i + 1]) {
+    else if (token === '--format' && argv[i + 1]) {
+      args.format = argv[++i].toLowerCase();
+    } else if (token === '--topic' && argv[i + 1]) {
       args.topic = argv[++i];
     }
   }
   return args;
+}
+
+function resolvePostFormat(requestedFormat) {
+  if (requestedFormat === 'carousel' || requestedFormat === 'reel') {
+    return requestedFormat;
+  }
+  // Auto schedule for 3x daily posts:
+  // Afternoon slot (13:00-17:59 UTC) -> Video Reel with AI voice + music
+  // Morning & Evening slots -> High-save Carousels
+  const utcHour = new Date().getUTCHours();
+  return utcHour >= 13 && utcHour <= 17 ? 'reel' : 'carousel';
 }
 
 async function runCheck() {
@@ -76,40 +91,54 @@ async function runLogo() {
   console.log(`[OK] Profile avatar rendered: ${outPath}`);
 }
 
-async function runPipeline({ livePublish, customTopic }) {
-  console.log(`\n=== ${config.brandName} (${config.handle}) — ${livePublish ? 'LIVE PUBLISH' : 'PREVIEW MODE'} ===\n`);
+async function runPipeline({ livePublish, customTopic, requestedFormat }) {
+  const format = resolvePostFormat(requestedFormat);
+  console.log(`\n=== ${config.brandName} (${config.handle}) — ${livePublish ? 'LIVE PUBLISH' : 'PREVIEW MODE'} [${format.toUpperCase()}] ===\n`);
 
   const post = await generatePostContent({ customTopic });
   const datePrefix = new Date().toISOString().slice(0, 10);
-  const outDir = path.join(config.outputDir, `${datePrefix}-${post.slug}`);
+  const outDir = path.join(config.outputDir, `${datePrefix}-${format}-${post.slug}`);
 
   console.log(`[Content] Source: ${post.source}`);
   console.log(`[Content] Title:  ${post.title}`);
-  console.log(`[Render]  Generating ${post.slides.length + 2} carousel slides (1080x1350)...`);
 
-  const pngPaths = renderCarouselSlides(post, outDir);
+  let renderedAssets;
+  if (format === 'reel') {
+    console.log(`[Render]  Generating vertical 1080x1920 Reel with AI voiceover + ambient audio...`);
+    renderedAssets = renderReelVideo(post, outDir);
+  } else {
+    console.log(`[Render]  Generating ${post.slides.length + 2} carousel slides (1080x1350)...`);
+    renderedAssets = renderCarouselSlides(post, outDir);
+  }
 
   fs.writeFileSync(path.join(outDir, 'caption.txt'), post.fullCaption, 'utf8');
   fs.writeFileSync(path.join(outDir, 'post.json'), JSON.stringify(post, null, 2), 'utf8');
 
-  console.log(`[Render]  Saved ${pngPaths.length} slides + caption.txt to:\n          ${outDir}`);
+  console.log(`[Render]  Saved ${format} output + caption.txt to:\n          ${outDir}`);
 
   if (!livePublish) {
-    console.log('\n[Preview] Done! Inspect the PNGs in the output folder above.');
-    console.log('[Preview] When your .env has Cloudinary + Instagram API keys, run: npm run publish\n');
+    console.log('\n[Preview] Done! Inspect the generated files in the output folder above.');
+    console.log('[Preview] To publish live, run: npm run publish\n');
     return;
   }
 
-  const imageUrls = await uploadCarouselImages(pngPaths, post.slug);
-  const result = config.makeWebhookUrl
-    ? await publishCarouselViaMakeWebhook(imageUrls, post.fullCaption, post)
-    : await publishCarouselToInstagram(imageUrls, post.fullCaption);
+  let result;
+  if (format === 'reel') {
+    const videoUrl = await uploadReelVideo(renderedAssets, post.slug);
+    result = await publishReelViaMakeWebhook(videoUrl, post.fullCaption, post);
+  } else {
+    const imageUrls = await uploadCarouselImages(renderedAssets, post.slug);
+    result = config.makeWebhookUrl
+      ? await publishCarouselViaMakeWebhook(imageUrls, post.fullCaption, post)
+      : await publishCarouselToInstagram(imageUrls, post.fullCaption);
+  }
 
   const history = loadHistory();
   history.published.push({
     id: post.id,
     slug: post.slug,
     title: post.title,
+    format,
     source: post.source,
     mediaId: result.mediaId,
     permalink: result.permalink,
@@ -117,7 +146,7 @@ async function runPipeline({ livePublish, customTopic }) {
   });
   saveHistory(history);
 
-  console.log(`\n[SUCCESS] Published live to ${config.handle}!`);
+  console.log(`\n[SUCCESS] Published ${format.toUpperCase()} live to ${config.handle}!`);
   console.log(`          Media ID:  ${result.mediaId}`);
   if (result.permalink) {
     console.log(`          Permalink: ${result.permalink}`);
@@ -132,9 +161,9 @@ async function main() {
   } else if (args.mode === 'logo') {
     await runLogo();
   } else if (args.mode === 'publish') {
-    await runPipeline({ livePublish: true, customTopic: args.topic });
+    await runPipeline({ livePublish: true, customTopic: args.topic, requestedFormat: args.format });
   } else {
-    await runPipeline({ livePublish: false, customTopic: args.topic });
+    await runPipeline({ livePublish: false, customTopic: args.topic, requestedFormat: args.format });
   }
 }
 

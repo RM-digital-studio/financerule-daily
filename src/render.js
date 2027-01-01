@@ -110,12 +110,15 @@ function renderHtmlToImage(htmlContent, outPath, width = 1080, height = 1350) {
   return outPath;
 }
 
-function baseStyles() {
+function baseStyles(height = 1350) {
+  const isReel = height > 1500;
+  const padTop = isReel ? 200 : 76;
+  const padBottom = isReel ? 330 : 68;
   return `
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 1080px;
-      height: 1350px;
+      height: ${height}px;
       overflow: hidden;
       font-family: "Segoe UI", "Inter", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
       background: #070B0E;
@@ -125,8 +128,8 @@ function baseStyles() {
     .canvas {
       position: relative;
       width: 1080px;
-      height: 1350px;
-      padding: 76px 82px 68px 82px;
+      height: ${height}px;
+      padding: ${padTop}px 82px ${padBottom}px 82px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -357,7 +360,7 @@ function baseStyles() {
   `;
 }
 
-function wrapSlide({ slideNum, totalSlides, bodyHtml, footerRight }) {
+function wrapSlide({ slideNum, totalSlides, bodyHtml, footerRight, height = 1350 }) {
   const pct = Math.round((slideNum / totalSlides) * 100);
   const numStr = String(slideNum).padStart(2, '0');
   const totStr = String(totalSlides).padStart(2, '0');
@@ -366,7 +369,7 @@ function wrapSlide({ slideNum, totalSlides, bodyHtml, footerRight }) {
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<style>${baseStyles()}</style>
+<style>${baseStyles(height)}</style>
 </head>
 <body>
   <div class="canvas">
@@ -488,6 +491,108 @@ export function renderCarouselSlides(post, outDir) {
   pngPaths.push(ctaPath);
 
   return pngPaths;
+}
+
+export function renderReelVideo(post, outDir) {
+  const framesDir = path.join(outDir, 'reel-frames');
+  fs.mkdirSync(framesDir, { recursive: true });
+  const totalSlides = post.slides.length + 2;
+
+  // 1. Cover Frame (1080x1920 Reel Safe Zone)
+  const coverHtml = wrapSlide({
+    slideNum: 1,
+    totalSlides,
+    height: 1920,
+    footerRight: 'WATCH TILL THE END →',
+    bodyHtml: `
+      <div class="badge">${escapeHtml(post.category || 'AI + WEALTH')}</div>
+      <h1 class="cover-title">${highlightTitleNumbers(post.title)}</h1>
+      <p class="cover-sub">${escapeHtml(post.subtitle)}</p>
+      <div class="swipe-pill">
+        <span>Turn sound on</span>
+        <span>🔊</span>
+      </div>
+    `,
+  });
+  renderHtmlToPng(coverHtml, path.join(framesDir, 'reel-01-cover.png'), 1080, 1920);
+
+  // 2. Content Frames
+  post.slides.forEach((slide, idx) => {
+    const slideNum = idx + 2;
+    const isPrompt = String(slide.highlight || '').toLowerCase().startsWith('prompt:');
+    const html = wrapSlide({
+      slideNum,
+      totalSlides,
+      height: 1920,
+      footerRight: 'SAVE THIS REEL →',
+      bodyHtml: `
+        <div class="badge">${escapeHtml(slide.tag || `RULE 0${idx + 1}`)}</div>
+        <h2 class="slide-heading">${escapeHtml(slide.heading)}</h2>
+        <p class="slide-body">${escapeHtml(slide.body)}</p>
+        ${
+          slide.highlight
+            ? `<div class="highlight-card">
+                <div class="highlight-label">${isPrompt ? 'COPY-PASTE AI PROMPT' : 'KEY TAKEAWAY'}</div>
+                <div class="highlight-text">${escapeHtml(slide.highlight)}</div>
+              </div>`
+            : ''
+        }
+      `,
+    });
+    renderHtmlToPng(html, path.join(framesDir, `reel-${String(slideNum).padStart(2, '0')}.png`), 1080, 1920);
+  });
+
+  // 3. CTA Frame
+  const ctaHtml = wrapSlide({
+    slideNum: totalSlides,
+    totalSlides,
+    height: 1920,
+    footerRight: config.handle,
+    bodyHtml: `
+      <div class="cta-box">
+        <div class="badge badge-gold">NEXT STEP</div>
+        <h2 class="slide-heading">${escapeHtml(post.ctaHeading || 'Build Smarter Money Systems')}</h2>
+        <p class="slide-body" style="margin-bottom: 12px;">${escapeHtml(post.ctaBody)}</p>
+        <div class="cta-actions">
+          <div class="cta-chip">
+            <div class="cta-chip-title">SAVE</div>
+            <div class="cta-chip-sub">Revisit anytime</div>
+          </div>
+          <div class="cta-chip">
+            <div class="cta-chip-title">FOLLOW</div>
+            <div class="cta-chip-sub">3x daily rules</div>
+          </div>
+          <div class="cta-chip">
+            <div class="cta-chip-title">LINK IN BIO</div>
+            <div class="cta-chip-sub">Free AI Toolkit</div>
+          </div>
+        </div>
+      </div>
+    `,
+  });
+  renderHtmlToPng(ctaHtml, path.join(framesDir, `reel-${String(totalSlides).padStart(2, '0')}-cta.png`), 1080, 1920);
+
+  const postJsonPath = path.join(outDir, 'post.json');
+  fs.writeFileSync(postJsonPath, JSON.stringify(post, null, 2), 'utf8');
+
+  const outMp4 = path.join(outDir, `${post.slug}-reel.mp4`);
+  const scriptPath = path.join(config.rootDir, 'scripts', 'build_reel.py');
+  const pythonBins = process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python'];
+  let lastErr = null;
+  for (const bin of pythonBins) {
+    try {
+      const stdout = execFileSync(bin, [scriptPath, postJsonPath, framesDir, outMp4], {
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+        timeout: 180000,
+      });
+      if (stdout.trim()) console.log(stdout.trim());
+      if (fs.existsSync(outMp4)) return outMp4;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw new Error(`Failed to build Reel MP4: ${lastErr?.stderr || lastErr?.message || 'python/ffmpeg error'}`);
 }
 
 export function renderProfileAvatar(outPath = path.join(config.assetsDir, 'profile-avatar.png')) {
