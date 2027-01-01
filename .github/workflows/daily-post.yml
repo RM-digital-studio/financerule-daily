@@ -1,11 +1,25 @@
-name: Daily Auto-Post (@financerule.daily)
+name: 3x Daily Auto-Post (@financerule.daily)
 
 on:
   schedule:
-    # Runs every day at 14:00 UTC (15:00 CET / 10:00 AM EST)
+    # 3 Posts Every Day (UTC):
+    # 09:00 UTC (10:00 CET) -> Carousel
+    # 14:00 UTC (15:00 CET) -> Reel with AI Voiceover + Ambient Music
+    # 20:00 UTC (21:00 CET) -> Carousel
+    - cron: '0 9 * * *'
     - cron: '0 14 * * *'
+    - cron: '0 20 * * *'
   workflow_dispatch:
     inputs:
+      format:
+        description: 'Post format (auto | carousel | reel)'
+        required: false
+        default: 'auto'
+        type: choice
+        options:
+          - auto
+          - carousel
+          - reel
       topic:
         description: 'Optional custom topic (leave blank for automatic selection)'
         required: false
@@ -15,7 +29,7 @@ permissions:
   contents: write
 
 jobs:
-  publish-carousel:
+  publish-post:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -26,10 +40,10 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Ensure Python Pillow is installed (PNG -> JPEG)
-        run: python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet pillow
+      - name: Install Python media deps (Pillow + edge-tts)
+        run: python3 -m pip install --quiet pillow edge-tts
 
-      - name: Generate, render, host, and publish daily carousel
+      - name: Generate, render, host, and publish post
         env:
           INSTAGRAM_HANDLE: '@financerule.daily'
           BRAND_NAME: 'FinanceRule Daily'
@@ -45,10 +59,11 @@ jobs:
           IG_USER_ID: ${{ secrets.IG_USER_ID }}
           IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
         run: |
+          FMT="${{ inputs.format || 'auto' }}"
           if [ -n "${{ inputs.topic }}" ]; then
-            node src/run.js --publish --topic "${{ inputs.topic }}"
+            node src/run.js --publish --format "$FMT" --topic "${{ inputs.topic }}"
           else
-            node src/run.js --publish
+            node src/run.js --publish --format "$FMT"
           fi
 
       - name: Commit updated post history (prevents duplicate topics)
@@ -56,4 +71,4 @@ jobs:
           git config user.name "FinanceRule Bot"
           git config user.email "bot@financerule.daily"
           git add data/history.json
-          git diff --staged --quiet || (git commit -m "chore: record published carousel $(date -u +%Y-%m-%d)" && git push origin HEAD:main)
+          git diff --staged --quiet || (git commit -m "chore: record published post $(date -u +%Y-%m-%dT%H:%MZ)" && git push origin HEAD:main)
