@@ -983,7 +983,7 @@ function reelFrameHtml({ badge, bigStat, headline, visualHtml, stepNum, totalSte
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    margin-top: 44px;
+    margin-top: 135px;
     gap: 18px;
   }
   .icon-halo {
