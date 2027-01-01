@@ -37,10 +37,10 @@ function resolvePostFormat(requestedFormat) {
     return requestedFormat;
   }
   // Auto schedule for 3x daily posts:
-  // Afternoon slot (13:00-17:59 UTC) -> Video Reel with AI voice + music
-  // Morning & Evening slots -> High-save Carousels
+  // 09:00 UTC (10:00 CET) & 14:00 UTC (15:00 CET) -> High-save Carousels
+  // 20:00 UTC (21:00 CET) -> Evening Video Reel with AI voiceover + ambient music
   const utcHour = new Date().getUTCHours();
-  return utcHour >= 13 && utcHour <= 17 ? 'reel' : 'carousel';
+  return utcHour >= 18 ? 'reel' : 'carousel';
 }
 
 async function runCheck() {

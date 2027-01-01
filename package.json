@@ -5,8 +5,10 @@
   "type": "module",
   "scripts": {
     "logo": "node src/run.js --logo",
-    "preview": "node src/run.js --preview",
+    "preview": "node src/run.js --preview --format carousel",
+    "preview:reel": "node src/run.js --preview --format reel",
     "publish": "node src/run.js --publish",
+    "publish:reel": "node src/run.js --publish --format reel",
     "check": "node src/run.js --check"
   },
   "engines": {
