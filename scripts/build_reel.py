@@ -63,10 +63,10 @@ async def synthesize_voiceover(scripts, out_dir):
     return voice_files
 
 
-def generate_ambient_music_wav(wav_path, duration_sec, sample_rate=44100):
+def generate_ambient_music_wav(wav_path, sample_rate=44100):
     """
-    Synthesizes a warm, copyright-free dark ambient chord pad (Am9 -> Fmaj7 -> Cmaj7 -> Em7)
-    with gentle stereo drift and smooth fade-in / fade-out.
+    Synthesizes a seamless 16-second copyright-free dark ambient chord loop
+    (Am9 -> Fmaj7 -> Cmaj7 -> Em7) that FFmpeg loops smoothly under the Reel.
     """
     chords = [
         [110.00, 220.00, 261.63, 329.63, 493.88],  # Am9
@@ -75,6 +75,7 @@ def generate_ambient_music_wav(wav_path, duration_sec, sample_rate=44100):
         [82.41,  164.81, 246.94, 293.66, 392.00],  # Em7
     ]
     chord_len = 4.0
+    duration_sec = chord_len * len(chords)
     total_samples = int(duration_sec * sample_rate)
     two_pi = 2.0 * math.pi
 
@@ -84,22 +85,13 @@ def generate_ambient_music_wav(wav_path, duration_sec, sample_rate=44100):
         chord_idx = int(t // chord_len) % len(chords)
         local_t = t % chord_len
 
-        # Smooth crossfade envelope inside each 4-second bar
         env = 1.0
         if local_t < 0.6:
             env = local_t / 0.6
         elif local_t > chord_len - 0.6:
             env = (chord_len - local_t) / 0.6
 
-        # Global fade-in / fade-out
-        g_env = 1.0
-        if t < 1.0:
-            g_env = t
-        elif t > duration_sec - 1.5:
-            g_env = max(0.0, (duration_sec - t) / 1.5)
-
-        # Gentle rhythmic sub-pulse (90 BPM quarter-note feel)
-        pulse = 0.82 + 0.18 * math.sin(two_pi * 1.5 * t)
+        pulse = 0.84 + 0.16 * math.sin(two_pi * 1.5 * t)
 
         freqs = chords[chord_idx]
         left = 0.0
@@ -112,7 +104,7 @@ def generate_ambient_music_wav(wav_path, duration_sec, sample_rate=44100):
             left += weight * s_l
             right += weight * s_r
 
-        amp = env * g_env * pulse * 0.48
+        amp = env * pulse * 0.48
         l_val = max(-1.0, min(1.0, left * amp))
         r_val = max(-1.0, min(1.0, right * amp))
         frames += struct.pack("<hh", int(l_val * 32767), int(r_val * 32767))
@@ -209,24 +201,27 @@ def main():
     ])
 
     music_wav = os.path.join(frames_dir, "ambient-bed.wav")
-    generate_ambient_music_wav(music_wav, total_duration + 0.5)
+    generate_ambient_music_wav(music_wav)
 
     has_voice = bool(voice_files)
     music_vol = "0.18" if has_voice else "0.60"
+    fade_out_start = max(0.5, total_duration - 1.5)
 
     if has_voice:
         audio_filter = (
             f"[0:a]volume=1.05[voice];"
-            f"[1:a]lowpass=f=2400,volume={music_vol}[bed];"
+            f"[1:a]lowpass=f=2400,volume={music_vol},afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.2f}:d=1.5[bed];"
             f"[voice][bed]amix=inputs=2:duration=first:dropout_transition=2,alimiter=limit=0.95[aout]"
         )
     else:
-        audio_filter = f"[1:a]lowpass=f=2800,volume={music_vol}[aout]"
+        audio_filter = (
+            f"[1:a]lowpass=f=2800,volume={music_vol},afade=t=in:st=0:d=1.0,afade=t=out:st={fade_out_start:.2f}:d=1.5[aout]"
+        )
 
     run([
         "ffmpeg", "-y",
         "-i", merged_mp4,
-        "-i", music_wav,
+        "-stream_loop", "-1", "-i", music_wav,
         "-filter_complex", audio_filter,
         "-map", "0:v", "-map", "[aout]",
         "-c:v", "copy",
