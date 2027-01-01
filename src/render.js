@@ -691,10 +691,156 @@ export function renderCarouselSlides(post, outDir) {
 }
 
 /**
- * Renders high-impact 1080x1920 cinematic Editorial Dark-Ink Reel frames specifically designed
- * for dynamic Ken Burns motion + LIVE WORD-BY-WORD KINETIC CAPTIONS in the lower-center zone.
+ * Selects a bespoke, high-contrast editorial SVG icon + micro-status caption
+ * dynamically matched to each slide's quote/topic so every Reel beat has a
+ * rich, changing visual centerpiece (zero empty dead space).
  */
-function reelFrameHtml({ badge, bigStat, headline, visualHtml, stepNum, totalSteps }) {
+function pickDynamicReelVisual(text, isCta = false) {
+  if (isCta) {
+    return {
+      label: 'FINANCERULE.DAILY • OFFICIAL PLAYBOOK',
+      accent: '#10B981',
+      svg: `
+        <svg viewBox="0 0 220 220" width="210" height="210" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="110" r="96" fill="#11161C" stroke="#10B981" stroke-width="5"/>
+          <circle cx="110" cy="110" r="82" fill="none" stroke="rgba(251,191,36,0.45)" stroke-width="2" stroke-dasharray="6 8"/>
+          <text x="110" y="132" text-anchor="middle" font-family="Georgia, serif" font-size="88" font-weight="700" fill="#F6F2E9" letter-spacing="-5">F<tspan fill="#10B981" font-style="italic">R</tspan></text>
+          <rect x="66" y="150" width="88" height="3" rx="1.5" fill="#FBBF24"/>
+          <text x="110" y="172" text-anchor="middle" font-family="Consolas, monospace" font-size="13" font-weight="700" fill="#94A3B8" letter-spacing="3">DAILY</text>
+        </svg>`,
+    };
+  }
+
+  const q = String(text || '').toLowerCase();
+
+  if (/(earning|report|filing|10-k|transcript|audit|statement|decode|summary)/.test(q)) {
+    return {
+      label: 'FINANCIAL FILING DECODER',
+      accent: '#34D399',
+      svg: `
+        <svg viewBox="0 0 220 220" width="205" height="205" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="110" r="96" fill="rgba(16,185,129,0.08)" stroke="rgba(52,211,153,0.45)" stroke-width="3"/>
+          <rect x="64" y="48" width="76" height="100" rx="10" fill="#131920" stroke="#F6F2E9" stroke-width="4"/>
+          <line x1="80" y1="74" x2="124" y2="74" stroke="#34D399" stroke-width="5" stroke-linecap="round"/>
+          <line x1="80" y1="94" x2="124" y2="94" stroke="#94A3B8" stroke-width="4" stroke-linecap="round"/>
+          <line x1="80" y1="112" x2="108" y2="112" stroke="#94A3B8" stroke-width="4" stroke-linecap="round"/>
+          <circle cx="136" cy="134" r="24" fill="#0B0F14" stroke="#FBBF24" stroke-width="6"/>
+          <line x1="154" y1="152" x2="172" y2="170" stroke="#FBBF24" stroke-width="7" stroke-linecap="round"/>
+        </svg>`,
+    };
+  }
+
+  if (/(compar|rival|competitor|valuation|avalanche|snowball|versus|vs\.|split|50\/30\/20|ratio)/.test(q)) {
+    return {
+      label: 'SIDE-BY-SIDE VALUATION & METRICS',
+      accent: '#10B981',
+      svg: `
+        <svg viewBox="0 0 220 220" width="205" height="205" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="110" r="96" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.5)" stroke-width="3"/>
+          <rect x="54" y="108" width="28" height="50" rx="6" fill="#475569"/>
+          <rect x="96" y="76" width="28" height="82" rx="6" fill="#FBBF24"/>
+          <rect x="138" y="52" width="28" height="106" rx="6" fill="#10B981"/>
+          <line x1="42" y1="164" x2="178" y2="164" stroke="#F6F2E9" stroke-width="4" stroke-linecap="round"/>
+        </svg>`,
+    };
+  }
+
+  if (/(bear|risk|trap|mistake|danger|underperform|short|warning|debt|apr|credit card|leak|bleed)/.test(q)) {
+    return {
+      label: 'RISK & DOWNSIDE DETECTOR',
+      accent: '#F59E0B',
+      svg: `
+        <svg viewBox="0 0 220 220" width="205" height="205" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="110" r="96" fill="rgba(245,158,11,0.08)" stroke="rgba(245,158,11,0.5)" stroke-width="3"/>
+          <circle cx="110" cy="110" r="74" fill="none" stroke="rgba(245,158,11,0.22)" stroke-width="2" stroke-dasharray="5 7"/>
+          <path d="M110 46 L168 150 H52 Z" fill="rgba(245,158,11,0.14)" stroke="#FBBF24" stroke-width="6" stroke-linejoin="round"/>
+          <line x1="110" y1="84" x2="110" y2="118" stroke="#F6F2E9" stroke-width="8" stroke-linecap="round"/>
+          <circle cx="110" cy="135" r="5" fill="#F6F2E9"/>
+        </svg>`,
+    };
+  }
+
+  if (/(business model|revenue|moat|profit|margin|company|explain|stock|index|etf|compound|72|100k|invest)/.test(q)) {
+    return {
+      label: 'COMPOUNDING & MOAT ANALYSIS',
+      accent: '#10B981',
+      svg: `
+        <svg viewBox="0 0 220 220" width="205" height="205" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="110" r="96" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.5)" stroke-width="3"/>
+          <line x1="50" y1="156" x2="170" y2="156" stroke="rgba(246,242,233,0.35)" stroke-width="3" stroke-linecap="round"/>
+          <path d="M54 146 L90 120 L118 130 L162 68" fill="none" stroke="#10B981" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M138 68 H162 V92" fill="none" stroke="#FBBF24" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="90" cy="120" r="6" fill="#F6F2E9"/>
+          <circle cx="118" cy="130" r="6" fill="#F6F2E9"/>
+          <circle cx="162" cy="68" r="8" fill="#FBBF24"/>
+        </svg>`,
+    };
+  }
+
+  if (/(prompt|chatgpt|gemini|ai |automate|workflow|bot|system|tool)/.test(q)) {
+    return {
+      label: 'AI AUTOMATION ENGINE',
+      accent: '#34D399',
+      svg: `
+        <svg viewBox="0 0 220 220" width="205" height="205" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="110" r="96" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.5)" stroke-width="3"/>
+          <path d="M110 46 L124 92 L170 106 L124 120 L110 166 L96 120 L50 106 L96 92 Z" fill="rgba(16,185,129,0.22)" stroke="#34D399" stroke-width="5" stroke-linejoin="round"/>
+          <circle cx="110" cy="106" r="14" fill="#FBBF24"/>
+          <circle cx="154" cy="66" r="6" fill="#F6F2E9"/>
+          <circle cx="68" cy="148" r="5" fill="#F6F2E9"/>
+        </svg>`,
+    };
+  }
+
+  if (/(emergency|safe|shield|buffer|protect|fund|defense|security|credit score)/.test(q)) {
+    return {
+      label: 'WEALTH DEFENSE SHIELD',
+      accent: '#10B981',
+      svg: `
+        <svg viewBox="0 0 220 220" width="205" height="205" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="110" r="96" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.5)" stroke-width="3"/>
+          <path d="M110 48 L160 68 V112 C160 146 138 166 110 176 C82 166 60 146 60 112 V68 Z" fill="rgba(16,185,129,0.16)" stroke="#10B981" stroke-width="6" stroke-linejoin="round"/>
+          <path d="M88 112 L104 128 L136 92" fill="none" stroke="#FBBF24" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+    };
+  }
+
+  if (/(time|hour|minute|second|sunday|72|fast|quick|clock|wait)/.test(q)) {
+    return {
+      label: 'TIME & SPEED LEVERAGE',
+      accent: '#FBBF24',
+      svg: `
+        <svg viewBox="0 0 220 220" width="205" height="205" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="110" cy="110" r="96" fill="rgba(245,158,11,0.08)" stroke="rgba(251,191,36,0.45)" stroke-width="3"/>
+          <circle cx="110" cy="114" r="56" fill="#131920" stroke="#F6F2E9" stroke-width="5"/>
+          <line x1="94" y1="46" x2="126" y2="46" stroke="#10B981" stroke-width="6" stroke-linecap="round"/>
+          <line x1="110" y1="114" x2="110" y2="80" stroke="#10B981" stroke-width="6" stroke-linecap="round"/>
+          <line x1="110" y1="114" x2="138" y2="126" stroke="#FBBF24" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="110" cy="114" r="6" fill="#F6F2E9"/>
+        </svg>`,
+    };
+  }
+
+  // Default: Wealth / Cashflow / Raise / Savings Vault Icon
+  return {
+    label: 'SMART WEALTH FRAMEWORK',
+    accent: '#10B981',
+    svg: `
+      <svg viewBox="0 0 220 220" width="205" height="205" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="110" cy="110" r="96" fill="rgba(16,185,129,0.08)" stroke="rgba(16,185,129,0.5)" stroke-width="3"/>
+        <circle cx="110" cy="110" r="64" fill="#131920" stroke="#FBBF24" stroke-width="5"/>
+        <text x="110" y="134" text-anchor="middle" font-family="Georgia, serif" font-size="82" font-weight="700" fill="#10B981">$</text>
+      </svg>`,
+  };
+}
+
+/**
+ * Renders high-impact 1080x1920 cinematic Editorial Dark-Ink Reel frames with:
+ *   - Upper Warm Editorial Paper Card (headline + prompt/rule)
+ *   - Center Dynamic Quote-Matched SVG Icon / Brand Emblem (changes every beat!)
+ *   - Lower-Center Clean Stage for LIVE WORD-BY-WORD KINETIC CAPTIONS
+ */
+function reelFrameHtml({ badge, bigStat, headline, visualHtml, stepNum, totalSteps, iconVisual }) {
   const pct = Math.round((stepNum / totalSteps) * 100);
   return `<!DOCTYPE html>
 <html lang="en">
@@ -714,13 +860,13 @@ function reelFrameHtml({ badge, bigStat, headline, visualHtml, stepNum, totalSte
     position: relative;
     width: 1080px;
     height: 1920px;
-    padding: 155px 76px 140px 76px;
+    padding: 135px 72px 135px 72px;
     display: flex;
     flex-direction: column;
     justify-content: space-between;
     background:
-      radial-gradient(ellipse at 50% 18%, rgba(16, 185, 129, 0.22) 0%, transparent 52%),
-      radial-gradient(ellipse at 85% 78%, rgba(217, 119, 6, 0.14) 0%, transparent 45%),
+      radial-gradient(ellipse at 50% 48%, rgba(16, 185, 129, 0.20) 0%, transparent 48%),
+      radial-gradient(ellipse at 85% 80%, rgba(217, 119, 6, 0.14) 0%, transparent 42%),
       linear-gradient(175deg, #090B0E 0%, #11151B 52%, #090C10 100%);
   }
   .grid {
@@ -743,17 +889,30 @@ function reelFrameHtml({ badge, bigStat, headline, visualHtml, stepNum, totalSte
     display: inline-flex;
     align-items: center;
     gap: 12px;
-    padding: 10px 22px;
+    padding: 10px 22px 10px 14px;
     border-radius: 999px;
-    background: rgba(246, 242, 233, 0.07);
-    border: 1px solid rgba(246, 242, 233, 0.16);
+    background: rgba(246, 242, 233, 0.08);
+    border: 1px solid rgba(246, 242, 233, 0.18);
     font-family: Consolas, monospace;
     font-size: 22px;
     font-weight: 700;
     letter-spacing: 1px;
     color: #F6F2E9;
   }
-  .dot { width: 12px; height: 12px; border-radius: 50%; background: #10B981; box-shadow: 0 0 14px #10B981; }
+  .mini-logo {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #0B6E4F;
+    color: #F6F2E9;
+    font-family: Georgia, serif;
+    font-size: 18px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: -1px;
+  }
   .step-tag {
     font-family: Consolas, monospace;
     font-size: 21px;
@@ -764,64 +923,113 @@ function reelFrameHtml({ badge, bigStat, headline, visualHtml, stepNum, totalSte
   .upper-stage {
     position: relative;
     z-index: 2;
-    margin-top: 38px;
+    margin-top: 28px;
     background: #F5F1E8;
     color: #141414;
     border-radius: 26px;
-    padding: 46px 48px;
+    padding: 40px 44px;
     border: 3px solid #10B981;
-    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.65);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.65);
+  }
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
   }
   .card-badge {
     display: inline-block;
-    padding: 8px 18px;
+    padding: 7px 16px;
     border-radius: 6px;
     background: #0B6E4F;
     color: #FFFDF9;
     font-family: Consolas, monospace;
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 700;
     letter-spacing: 2px;
     text-transform: uppercase;
-    margin-bottom: 22px;
   }
   .big-stat {
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 92px;
+    font-size: 58px;
     font-weight: 700;
-    line-height: 1.0;
+    line-height: 1;
     color: #0B6E4F;
-    letter-spacing: -2px;
-    margin-bottom: 14px;
+    letter-spacing: -1.5px;
   }
   .card-headline {
     font-family: Georgia, "Times New Roman", serif;
-    font-size: 56px;
+    font-size: 52px;
     font-weight: 700;
     line-height: 1.12;
     letter-spacing: -1px;
     color: #111111;
-    margin-bottom: 20px;
+    margin-bottom: 18px;
   }
   .card-visual {
-    margin-top: 14px;
-    padding: 20px 24px;
+    padding: 18px 22px;
     border-radius: 12px;
     background: #14171A;
     color: #E2E8F0;
     font-family: Consolas, monospace;
-    font-size: 24px;
-    line-height: 1.42;
+    font-size: 23px;
+    line-height: 1.4;
     border-left: 6px solid #10B981;
+  }
+  .icon-stage {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    margin-top: 44px;
+    gap: 18px;
+  }
+  .icon-halo {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle, rgba(16, 185, 129, 0.22) 0%, rgba(16, 185, 129, 0.02) 68%, transparent 72%);
+    box-shadow: 0 0 80px rgba(16, 185, 129, 0.18);
+  }
+  .icon-caption {
+    padding: 8px 22px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-family: Consolas, monospace;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: 2.2px;
+    color: #CBD5E1;
+    text-transform: uppercase;
   }
   .caption-zone-spacer {
     flex: 1;
-    /* Reserved clean dark stage (y ~ 1050 to 1560) where LIVE word-by-word kinetic captions pop! */
+    /* Clean dark stage around y = 1280..1490 where LIVE kinetic captions pop! */
   }
   .progress-wrap {
     position: relative;
     z-index: 2;
-    margin-bottom: 160px;
+    margin-bottom: 145px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .progress-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: Consolas, monospace;
+    font-size: 18px;
+    font-weight: 700;
+    color: #94A3B8;
+    letter-spacing: 1.4px;
   }
   .progress-track {
     width: 100%;
@@ -841,20 +1049,31 @@ function reelFrameHtml({ badge, bigStat, headline, visualHtml, stepNum, totalSte
   <div class="scene">
     <div class="grid"></div>
     <div class="top-bar">
-      <div class="brand-chip"><span class="dot"></span><span>${escapeHtml(config.handle)}</span></div>
+      <div class="brand-chip"><span class="mini-logo">FR</span><span>${escapeHtml(config.handle)}</span></div>
       <div class="step-tag">${String(stepNum).padStart(2, '0')} / ${String(totalSteps).padStart(2, '0')}</div>
     </div>
 
     <div class="upper-stage">
-      <div class="card-badge">${escapeHtml(badge)}</div>
-      ${bigStat ? `<div class="big-stat">${escapeHtml(bigStat)}</div>` : ''}
+      <div class="card-top">
+        <div class="card-badge">${escapeHtml(badge)}</div>
+        ${bigStat ? `<div class="big-stat">${escapeHtml(bigStat)}</div>` : ''}
+      </div>
       <div class="card-headline">${escapeHtml(headline)}</div>
       ${visualHtml ? `<div class="card-visual">${escapeHtml(visualHtml)}</div>` : ''}
+    </div>
+
+    <div class="icon-stage">
+      <div class="icon-halo">${iconVisual.svg}</div>
+      <div class="icon-caption">${escapeHtml(iconVisual.label)}</div>
     </div>
 
     <div class="caption-zone-spacer"></div>
 
     <div class="progress-wrap">
+      <div class="progress-meta">
+        <span>FINANCE RULE DAILY</span>
+        <span style="color:#34D399;">AI + WEALTH PLAYBOOK</span>
+      </div>
       <div class="progress-track"><div class="progress-fill"></div></div>
     </div>
   </div>
@@ -867,11 +1086,10 @@ export function renderReelVideo(post, outDir) {
   fs.mkdirSync(framesDir, { recursive: true });
   const totalSteps = post.slides.length + 2;
 
-  // Extract a punchy stat from the title if present (e.g. "20%", "50/30/20", "$100K", "72")
   const statMatch = post.title.match(/(\$\d+[kKmM]?|\d+%|\d+\/\d+\/\d+|Rule of \d+)/i);
   const coverStat = statMatch ? statMatch[1] : '';
 
-  // 1. Cover visual beat
+  // 1. Cover visual beat (brand logo or topic visual)
   renderHtmlToPng(
     reelFrameHtml({
       badge: post.category || 'AI + WEALTH',
@@ -880,13 +1098,14 @@ export function renderReelVideo(post, outDir) {
       visualHtml: post.subtitle,
       stepNum: 1,
       totalSteps,
+      iconVisual: pickDynamicReelVisual(`${post.title} ${post.subtitle}`, false),
     }),
     path.join(framesDir, 'reel-01-cover.png'),
     1080,
     1920
   );
 
-  // 2. Content visual beats (upper editorial paper card; lower-center reserved for live kinetic captions)
+  // 2. Content visual beats (dynamic changing icon matched to each quote/slide!)
   post.slides.forEach((slide, idx) => {
     const stepNum = idx + 2;
     renderHtmlToPng(
@@ -897,6 +1116,7 @@ export function renderReelVideo(post, outDir) {
         visualHtml: slide.highlight || '',
         stepNum,
         totalSteps,
+        iconVisual: pickDynamicReelVisual(`${slide.tag} ${slide.heading} ${slide.body}`, false),
       }),
       path.join(framesDir, `reel-${String(stepNum).padStart(2, '0')}.png`),
       1080,
@@ -904,15 +1124,16 @@ export function renderReelVideo(post, outDir) {
     );
   });
 
-  // 3. CTA visual beat
+  // 3. CTA visual beat (FR Brand Emblem Crest)
   renderHtmlToPng(
     reelFrameHtml({
       badge: 'NEXT STEP',
-      bigStat: 'SAVE THIS',
+      bigStat: 'SAVE',
       headline: post.ctaHeading || 'Build Smarter Money Systems',
       visualHtml: `Follow ${config.handle} • Free AI Finance Toolkit in bio`,
       stepNum: totalSteps,
       totalSteps,
+      iconVisual: pickDynamicReelVisual('', true),
     }),
     path.join(framesDir, `reel-${String(totalSteps).padStart(2, '0')}-cta.png`),
     1080,
