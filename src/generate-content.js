@@ -81,27 +81,40 @@ async function generateWithGemini(pastTitles, customTopic) {
   if (!config.geminiApiKey) {
     throw new Error('GEMINI_API_KEY is missing in .env');
   }
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.geminiModel)}:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: buildAiPrompt(pastTitles, customTopic) }] }],
-      generationConfig: {
-        temperature: 0.75,
-        responseMimeType: 'application/json',
-      },
-    }),
-  });
+  const modelsToTry = Array.from(
+    new Set([config.geminiModel, 'gemini-3.5-flash-lite', 'gemini-3.0-flash', 'gemini-2.5-flash'].filter(Boolean))
+  );
 
-  if (!res.ok) {
+  let lastErr = null;
+  for (const model of modelsToTry) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.geminiApiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: buildAiPrompt(pastTitles, customTopic) }] }],
+        generationConfig: {
+          temperature: 0.78,
+          responseMimeType: 'application/json',
+        },
+      }),
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!text) throw new Error(`Gemini (${model}) returned an empty response.`);
+      console.log(`[Content] Generated fresh post with Gemini model: ${model}`);
+      return extractJson(text);
+    }
+
     const errText = await res.text();
-    throw new Error(`Gemini API error (${res.status}): ${errText}`);
+    lastErr = new Error(`Gemini API error on ${model} (${res.status}): ${errText}`);
+    if (res.status !== 404) {
+      throw lastErr;
+    }
   }
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error('Gemini returned an empty response.');
-  return extractJson(text);
+  throw lastErr;
 }
 
 async function generateWithOpenAI(pastTitles, customTopic) {
@@ -162,9 +175,21 @@ export async function generatePostContent({ customTopic = '' } = {}) {
   let source = config.aiProvider;
 
   if (config.aiProvider === 'gemini' && config.geminiApiKey) {
-    post = await generateWithGemini(pastTitles, customTopic);
+    try {
+      post = await generateWithGemini(pastTitles, customTopic);
+    } catch (err) {
+      console.warn(`[Content] Gemini failed (${err.message}); falling back safely to built-in content bank.`);
+      source = 'bank-fallback';
+      post = pickFromContentBank(history, customTopic);
+    }
   } else if (config.aiProvider === 'openai' && config.openaiApiKey) {
-    post = await generateWithOpenAI(pastTitles, customTopic);
+    try {
+      post = await generateWithOpenAI(pastTitles, customTopic);
+    } catch (err) {
+      console.warn(`[Content] OpenAI failed (${err.message}); falling back safely to built-in content bank.`);
+      source = 'bank-fallback';
+      post = pickFromContentBank(history, customTopic);
+    }
   } else {
     if (config.aiProvider !== 'bank') {
       console.log(`[Content] AI_PROVIDER="${config.aiProvider}" has no API key yet — falling back to built-in viral content bank.`);
